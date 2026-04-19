@@ -80,6 +80,7 @@ func TestNewRequest(t *testing.T) {
 		Password:   "secret",
 		UserGroups: []string{"group1", "group2"},
 		Domain:     "custom.example.com",
+		Name:       "exact-name",
 		NamePrefix: "my-prefix",
 	}
 
@@ -91,5 +92,6 @@ func TestNewRequest(t *testing.T) {
 	assert.Equal(t, "secret", exposeReq.Password, "password should match")
 	assert.Equal(t, []string{"group1", "group2"}, exposeReq.UserGroups, "user groups should match")
 	assert.Equal(t, "custom.example.com", exposeReq.Domain, "domain should match")
+	assert.Equal(t, "exact-name", exposeReq.Name, "name should match")
 	assert.Equal(t, "my-prefix", exposeReq.NamePrefix, "name prefix should match")
 }

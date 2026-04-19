@@ -56,6 +56,7 @@ type GrpcClient struct {
 }
 
 type ExposeRequest struct {
+	Name       string
 	NamePrefix string
 	Domain     string
 	Port       uint16
@@ -883,6 +884,7 @@ func toProtoExposeServiceRequest(req ExposeRequest) (*proto.ExposeServiceRequest
 	}
 
 	return &proto.ExposeServiceRequest{
+		Name:       req.Name,
 		NamePrefix: req.NamePrefix,
 		Domain:     req.Domain,
 		Port:       uint32(req.Port),

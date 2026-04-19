@@ -1048,7 +1048,7 @@ func (m *Manager) CreateServiceFromPeer(ctx context.Context, accountID, peerID s
 		return nil, err
 	}
 
-	serviceName, err := service.GenerateExposeName(req.NamePrefix)
+	serviceName, err := service.ResolveExposeName(req.Name, req.NamePrefix)
 	if err != nil {
 		return nil, status.Errorf(status.InvalidArgument, "generate service name: %v", err)
 	}

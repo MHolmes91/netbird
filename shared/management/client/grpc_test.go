@@ -93,3 +93,28 @@ func TestMaxRecvMsgSizeIntegration(t *testing.T) {
 		assert.Len(t, resp.Key, payloadSize)
 	})
 }
+
+func TestToProtoExposeServiceRequest_IncludesName(t *testing.T) {
+	req, err := toProtoExposeServiceRequest(ExposeRequest{
+		Name:       "exact-name",
+		NamePrefix: "my-prefix",
+		Domain:     "custom.example.com",
+		Port:       8080,
+		Protocol:   int(mgmtProto.ExposeProtocol_EXPOSE_HTTPS),
+		Pin:        "123456",
+		Password:   "secret",
+		UserGroups: []string{"group1", "group2"},
+		ListenPort: 8443,
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, "exact-name", req.Name)
+	assert.Equal(t, "my-prefix", req.NamePrefix)
+	assert.Equal(t, "custom.example.com", req.Domain)
+	assert.Equal(t, uint32(8080), req.Port)
+	assert.Equal(t, mgmtProto.ExposeProtocol_EXPOSE_HTTPS, req.Protocol)
+	assert.Equal(t, "123456", req.Pin)
+	assert.Equal(t, "secret", req.Password)
+	assert.Equal(t, []string{"group1", "group2"}, req.UserGroups)
+	assert.Equal(t, uint32(8443), req.ListenPort)
+}

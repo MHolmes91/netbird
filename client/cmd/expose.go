@@ -22,12 +22,14 @@ import (
 )
 
 var pinRegexp = regexp.MustCompile(`^\d{6}$`)
+var exposeNameRegexp = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`)
 
 var (
 	exposePin          string
 	exposePassword     string
 	exposeUserGroups   []string
 	exposeDomain       string
+	exposeName         string
 	exposeNamePrefix   string
 	exposeProtocol     string
 	exposeExternalPort uint16
@@ -49,6 +51,7 @@ func init() {
 	exposeCmd.Flags().StringVar(&exposePassword, "with-password", "", "Protect the exposed service with a password (e.g. --with-password my-secret)")
 	exposeCmd.Flags().StringSliceVar(&exposeUserGroups, "with-user-groups", nil, "Restrict access to specific user groups with SSO (e.g. --with-user-groups devops,Backend)")
 	exposeCmd.Flags().StringVar(&exposeDomain, "with-custom-domain", "", "Custom domain for the exposed service, must be configured to your account (e.g. --with-custom-domain myapp.example.com)")
+	exposeCmd.Flags().StringVar(&exposeName, "with-name", "", "Exact name for the exposed service (e.g. --with-name my-app)")
 	exposeCmd.Flags().StringVar(&exposeNamePrefix, "with-name-prefix", "", "Prefix for the generated service name (e.g. --with-name-prefix my-app)")
 	exposeCmd.Flags().StringVar(&exposeProtocol, "protocol", "http", "Protocol to use: http, https, tcp, udp, or tls (e.g. --protocol tcp)")
 	exposeCmd.Flags().Uint16Var(&exposeExternalPort, "with-external-port", 0, "Public-facing external port on the proxy cluster (defaults to the target port for L4)")
@@ -131,6 +134,18 @@ func validateExposeFlags(cmd *cobra.Command, portStr string) (uint64, error) {
 		return 0, fmt.Errorf("user groups cannot be empty")
 	}
 
+	if exposeName != "" && exposeNamePrefix != "" {
+		return 0, fmt.Errorf("--with-name and --with-name-prefix are mutually exclusive")
+	}
+
+	if exposeName != "" && !exposeNameRegexp.MatchString(exposeName) {
+		return 0, fmt.Errorf("invalid name %q: must be lowercase alphanumeric with optional hyphens, 1-32 characters", exposeName)
+	}
+
+	if exposeNamePrefix != "" && !exposeNameRegexp.MatchString(exposeNamePrefix) {
+		return 0, fmt.Errorf("invalid name prefix %q: must be lowercase alphanumeric with optional hyphens, 1-32 characters", exposeNamePrefix)
+	}
+
 	return port, nil
 }
 
@@ -194,6 +209,7 @@ func exposeFn(cmd *cobra.Command, args []string) error {
 		Password:   exposePassword,
 		UserGroups: exposeUserGroups,
 		Domain:     exposeDomain,
+		Name:       exposeName,
 		NamePrefix: exposeNamePrefix,
 	}
 	if isClusterProtocol(exposeProtocol) {

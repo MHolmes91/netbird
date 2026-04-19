@@ -53,6 +53,7 @@ func (s *Server) CreateExpose(ctx context.Context, req *proto.EncryptedMessage) 
 	}
 
 	created, err := reverseProxyMgr.CreateServiceFromPeer(ctx, accountID, peer.ID, &rpservice.ExposeServiceRequest{
+		Name:           exposeReq.Name,
 		NamePrefix:     exposeReq.NamePrefix,
 		Port:           uint16(exposeReq.Port), //nolint:gosec // validated above
 		Mode:           mode,

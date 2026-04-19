@@ -14,6 +14,7 @@ func NewRequest(req *daemonProto.ExposeServiceRequest) *Request {
 		Password:   req.Password,
 		UserGroups: req.UserGroups,
 		Domain:     req.Domain,
+		Name:       req.Name,
 		NamePrefix: req.NamePrefix,
 		ListenPort: uint16(req.ListenPort),
 	}
@@ -21,6 +22,7 @@ func NewRequest(req *daemonProto.ExposeServiceRequest) *Request {
 
 func toClientExposeRequest(req Request) mgm.ExposeRequest {
 	return mgm.ExposeRequest{
+		Name:       req.Name,
 		NamePrefix: req.NamePrefix,
 		Domain:     req.Domain,
 		Port:       req.Port,

@@ -1220,10 +1220,11 @@ var pinRegexp = regexp.MustCompile(`^\d{6}$`)
 
 const alphanumCharset = "abcdefghijklmnopqrstuvwxyz0123456789"
 
-var validNamePrefix = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`)
+var validExposeNameLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`)
 
 // ExposeServiceRequest contains the parameters for creating a peer-initiated expose service.
 type ExposeServiceRequest struct {
+	Name       string
 	NamePrefix string
 	Port       uint16
 	Mode       string
@@ -1269,8 +1270,16 @@ func (r *ExposeServiceRequest) Validate() error {
 		}
 	}
 
-	if r.NamePrefix != "" && !validNamePrefix.MatchString(r.NamePrefix) {
-		return fmt.Errorf("invalid name prefix %q: must be lowercase alphanumeric with optional hyphens, 1-32 characters", r.NamePrefix)
+	if r.Name != "" && r.NamePrefix != "" {
+		return errors.New("name and name prefix are mutually exclusive")
+	}
+
+	if err := validateExposeName("name", r.Name); err != nil {
+		return err
+	}
+
+	if err := validateExposeName("name prefix", r.NamePrefix); err != nil {
+		return err
 	}
 
 	return nil
@@ -1356,8 +1365,8 @@ type ExposeServiceResponse struct {
 // GenerateExposeName generates a random service name for peer-exposed services.
 // The prefix, if provided, must be a valid DNS label component (lowercase alphanumeric and hyphens).
 func GenerateExposeName(prefix string) (string, error) {
-	if prefix != "" && !validNamePrefix.MatchString(prefix) {
-		return "", fmt.Errorf("invalid name prefix %q: must be lowercase alphanumeric with optional hyphens, 1-32 characters", prefix)
+	if err := validateExposeName("name prefix", prefix); err != nil {
+		return "", err
 	}
 
 	suffixLen := 12
@@ -1374,6 +1383,35 @@ func GenerateExposeName(prefix string) (string, error) {
 		return suffix, nil
 	}
 	return prefix + "-" + suffix, nil
+}
+
+// ResolveExposeName resolves the final peer-exposed service name.
+func ResolveExposeName(name, prefix string) (string, error) {
+	if name != "" && prefix != "" {
+		return "", errors.New("name and name prefix are mutually exclusive")
+	}
+
+	if err := validateExposeName("name", name); err != nil {
+		return "", err
+	}
+
+	if name != "" {
+		return name, nil
+	}
+
+	return GenerateExposeName(prefix)
+}
+
+func validateExposeName(field, value string) error {
+	if value == "" {
+		return nil
+	}
+
+	if !validExposeNameLabel.MatchString(value) {
+		return fmt.Errorf("invalid %s %q: must be lowercase alphanumeric with optional hyphens, 1-32 characters", field, value)
+	}
+
+	return nil
 }
 
 func randomAlphanumeric(n int) (string, error) {

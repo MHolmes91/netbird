@@ -4054,6 +4054,7 @@ type ExposeServiceRequest struct {
 	Domain     string         `protobuf:"bytes,6,opt,name=domain,proto3" json:"domain,omitempty"`
 	NamePrefix string         `protobuf:"bytes,7,opt,name=name_prefix,json=namePrefix,proto3" json:"name_prefix,omitempty"`
 	ListenPort uint32         `protobuf:"varint,8,opt,name=listen_port,json=listenPort,proto3" json:"listen_port,omitempty"`
+	Name       string         `protobuf:"bytes,9,opt,name=name,proto3" json:"name,omitempty"`
 }
 
 func (x *ExposeServiceRequest) Reset() {
@@ -4126,6 +4127,13 @@ func (x *ExposeServiceRequest) GetUserGroups() []string {
 func (x *ExposeServiceRequest) GetDomain() string {
 	if x != nil {
 		return x.Domain
+	}
+	return ""
+}
+
+func (x *ExposeServiceRequest) GetName() string {
+	if x != nil {
+		return x.Name
 	}
 	return ""
 }

@@ -589,6 +589,28 @@ func TestAuthConfig_ClearSecrets(t *testing.T) {
 }
 
 func TestGenerateExposeName(t *testing.T) {
+	t.Run("exact name is returned as-is", func(t *testing.T) {
+		name, err := ResolveExposeName("myapp", "")
+		require.NoError(t, err)
+		assert.Equal(t, "myapp", name)
+	})
+
+	t.Run("prefix still generates prefixed name", func(t *testing.T) {
+		name, err := ResolveExposeName("", "myapp")
+		require.NoError(t, err)
+		assert.True(t, strings.HasPrefix(name, "myapp-"), "name should start with prefix")
+		suffix := strings.TrimPrefix(name, "myapp-")
+		assert.Len(t, suffix, 4, "suffix should be 4 chars")
+		assert.Regexp(t, `^[a-z0-9]+$`, suffix)
+	})
+
+	t.Run("random behavior is unchanged", func(t *testing.T) {
+		name, err := ResolveExposeName("", "")
+		require.NoError(t, err)
+		assert.Len(t, name, 12)
+		assert.Regexp(t, `^[a-z0-9]+$`, name)
+	})
+
 	t.Run("no prefix generates 12-char name", func(t *testing.T) {
 		name, err := GenerateExposeName("")
 		require.NoError(t, err)
@@ -640,6 +662,42 @@ func TestGenerateExposeName(t *testing.T) {
 			assert.Contains(t, err.Error(), "invalid name prefix")
 		}
 	})
+}
+
+func TestExposeServiceRequest_Validate_NameValidation(t *testing.T) {
+	tests := []struct {
+		name    string
+		req     ExposeServiceRequest
+		wantErr string
+	}{
+		{
+			name:    "valid exact name",
+			req:     ExposeServiceRequest{Port: 80, Mode: "http", Name: "my-app"},
+			wantErr: "",
+		},
+		{
+			name:    "invalid exact name",
+			req:     ExposeServiceRequest{Port: 80, Mode: "http", Name: "INVALID"},
+			wantErr: "invalid name",
+		},
+		{
+			name:    "name and prefix are mutually exclusive",
+			req:     ExposeServiceRequest{Port: 80, Mode: "http", Name: "my-app", NamePrefix: "my-prefix"},
+			wantErr: "name and name prefix are mutually exclusive",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.req.Validate()
+			if tt.wantErr == "" {
+				assert.NoError(t, err)
+			} else {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+			}
+		})
+	}
 }
 
 func TestExposeServiceRequest_ToService(t *testing.T) {

@@ -842,6 +842,95 @@ func TestCreateServiceFromPeer(t *testing.T) {
 		assert.Contains(t, resp.Domain, "example.com", "should use the provided domain")
 	})
 
+	t.Run("custom domain without exact name keeps random naming", func(t *testing.T) {
+		mgr, testStore := setupIntegrationTest(t)
+
+		req := &rpservice.ExposeServiceRequest{
+			Port:   80,
+			Mode:   "http",
+			Domain: "example.com",
+		}
+
+		resp, err := mgr.CreateServiceFromPeer(ctx, testAccountID, testPeerID, req)
+		require.NoError(t, err)
+		assert.Regexp(t, `^[a-z0-9]{12}$`, resp.ServiceName)
+		assert.Regexp(t, `^[a-z0-9]{12}\.example\.com$`, resp.Domain)
+
+		persisted, err := testStore.GetServiceByDomain(ctx, resp.Domain)
+		require.NoError(t, err)
+		assert.Equal(t, resp.ServiceName, persisted.Name)
+	})
+
+	t.Run("creates service with exact name and default domain", func(t *testing.T) {
+		mgr, testStore := setupIntegrationTest(t)
+
+		req := &rpservice.ExposeServiceRequest{
+			Name: "app",
+			Port: 8080,
+			Mode: "http",
+		}
+
+		resp, err := mgr.CreateServiceFromPeer(ctx, testAccountID, testPeerID, req)
+		require.NoError(t, err)
+		assert.Equal(t, "app", resp.ServiceName)
+		assert.Equal(t, "app.test.netbird.io", resp.Domain)
+		assert.Equal(t, "https://app.test.netbird.io", resp.ServiceURL)
+
+		persisted, err := testStore.GetServiceByDomain(ctx, resp.Domain)
+		require.NoError(t, err)
+		assert.Equal(t, "app", persisted.Name)
+	})
+
+	t.Run("creates service with exact name and custom domain", func(t *testing.T) {
+		mgr, testStore := setupIntegrationTest(t)
+
+		req := &rpservice.ExposeServiceRequest{
+			Name:   "app",
+			Port:   8080,
+			Mode:   "http",
+			Domain: "example.com",
+		}
+
+		resp, err := mgr.CreateServiceFromPeer(ctx, testAccountID, testPeerID, req)
+		require.NoError(t, err)
+		assert.Equal(t, "app", resp.ServiceName)
+		assert.Equal(t, "app.example.com", resp.Domain)
+		assert.Equal(t, "https://app.example.com", resp.ServiceURL)
+
+		persisted, err := testStore.GetServiceByDomain(ctx, resp.Domain)
+		require.NoError(t, err)
+		assert.Equal(t, "app", persisted.Name)
+	})
+
+	t.Run("prefix behavior is unchanged", func(t *testing.T) {
+		mgr, _ := setupIntegrationTest(t)
+
+		req := &rpservice.ExposeServiceRequest{
+			NamePrefix: "app",
+			Port:       8080,
+			Mode:       "http",
+		}
+
+		resp, err := mgr.CreateServiceFromPeer(ctx, testAccountID, testPeerID, req)
+		require.NoError(t, err)
+		assert.Regexp(t, `^app-[a-z0-9]{4}$`, resp.ServiceName)
+		assert.Regexp(t, `^app-[a-z0-9]{4}\.test\.netbird\.io$`, resp.Domain)
+	})
+
+	t.Run("random behavior is unchanged", func(t *testing.T) {
+		mgr, _ := setupIntegrationTest(t)
+
+		req := &rpservice.ExposeServiceRequest{
+			Port: 8080,
+			Mode: "http",
+		}
+
+		resp, err := mgr.CreateServiceFromPeer(ctx, testAccountID, testPeerID, req)
+		require.NoError(t, err)
+		assert.Regexp(t, `^[a-z0-9]{12}$`, resp.ServiceName)
+		assert.Regexp(t, `^[a-z0-9]{12}\.test\.netbird\.io$`, resp.Domain)
+	})
+
 	t.Run("validates expose permission internally", func(t *testing.T) {
 		mgr, testStore := setupIntegrationTest(t)
 
@@ -873,6 +962,35 @@ func TestCreateServiceFromPeer(t *testing.T) {
 		_, err := mgr.CreateServiceFromPeer(ctx, testAccountID, testPeerID, req)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "port")
+	})
+
+	t.Run("rejects invalid exact name", func(t *testing.T) {
+		mgr, _ := setupIntegrationTest(t)
+
+		req := &rpservice.ExposeServiceRequest{
+			Name: "INVALID",
+			Port: 8080,
+			Mode: "http",
+		}
+
+		_, err := mgr.CreateServiceFromPeer(ctx, testAccountID, testPeerID, req)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "invalid name")
+	})
+
+	t.Run("rejects exact name with prefix", func(t *testing.T) {
+		mgr, _ := setupIntegrationTest(t)
+
+		req := &rpservice.ExposeServiceRequest{
+			Name:       "app",
+			NamePrefix: "prefix",
+			Port:       8080,
+			Mode:       "http",
+		}
+
+		_, err := mgr.CreateServiceFromPeer(ctx, testAccountID, testPeerID, req)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "mutually exclusive")
 	})
 }
 
@@ -931,6 +1049,21 @@ func TestExposeServiceRequestValidate(t *testing.T) {
 			name:    "valid name prefix",
 			req:     rpservice.ExposeServiceRequest{Port: 80, Mode: "http", NamePrefix: "my-service"},
 			wantErr: "",
+		},
+		{
+			name:    "valid exact name",
+			req:     rpservice.ExposeServiceRequest{Port: 80, Mode: "http", Name: "my-service"},
+			wantErr: "",
+		},
+		{
+			name:    "invalid exact name",
+			req:     rpservice.ExposeServiceRequest{Port: 80, Mode: "http", Name: "INVALID"},
+			wantErr: "invalid name",
+		},
+		{
+			name:    "exact name conflicts with prefix",
+			req:     rpservice.ExposeServiceRequest{Port: 80, Mode: "http", Name: "app", NamePrefix: "prefix"},
+			wantErr: "mutually exclusive",
 		},
 	}
 

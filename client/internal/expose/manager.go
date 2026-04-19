@@ -24,6 +24,7 @@ type Response struct {
 // Request holds the parameters for exposing a local service via the management server.
 // It is part of the embed API surface and exposed via a type alias.
 type Request struct {
+	Name       string
 	NamePrefix string
 	Domain     string
 	Port       uint16
